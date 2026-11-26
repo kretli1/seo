@@ -137,9 +137,9 @@ var slots=document.querySelectorAll("[data-anuncio]");if(!slots.length||!a.lengt
 var ass=(document.body.getAttribute("data-assunto")||"").split(" ");
 function mix(v){for(var i=v.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),k=v[i];v[i]=v[j];v[j]=k}return v}
 var ads=mix(a.filter(function(x){return !x.org&&ass.indexOf(x.assunto)>-1}));if(!ads.length)ads=mix(a.filter(function(x){return !x.org}));
-var org=mix(a.filter(function(x){return x.org}));var ia=0,io=0;
-Array.prototype.forEach.call(slots,function(el){var n=parseInt(el.getAttribute("data-qtd")||"3",10),g=el.querySelector(".nativo-grade");if(!g)return;g.innerHTML="";var c=0;
-while(c<n&&(ia<ads.length||io<org.length)){var x=(c%2===0&&ia<ads.length)||io>=org.length?ads[ia++]:org[io++];if(!x)break;
+var org=mix(a.filter(function(x){return x.org}));
+Array.prototype.forEach.call(slots,function(el,si){var ia=si,io=si,ua=0,uo=0;var n=parseInt(el.getAttribute("data-qtd")||"3",10),g=el.querySelector(".nativo-grade");if(!g)return;g.innerHTML="";var c=0;
+while(c<n&&(ua<ads.length||uo<org.length)){var x;if((c%2===0&&ua<ads.length)||uo>=org.length){x=ads[ia++%ads.length];ua++}else{x=org[io++%org.length];uo++}if(!x)break;
 var l=document.createElement("a");l.href=x.url;l.className="nativo-card";if(!x.org){l.rel="sponsored nofollow";l.target="_blank"}
 var f=document.createElement("span");f.className="nativo-img";if(x.imagem){var im=document.createElement("img");im.src=x.imagem;im.alt="";im.width=400;im.height=225;im.loading="lazy";im.decoding="async";f.appendChild(im)}l.appendChild(f);
 var s=document.createElement("span");s.className="nativo-manchete";s.textContent=x.titulo;l.appendChild(s);
