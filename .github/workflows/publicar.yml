@@ -1,0 +1,80 @@
+# Gerado pelo aiox-blog-seo (scripts/repo_blog/publicar.yml). Não edite aqui: o gerador sobrescreve.
+# De hora em hora publica o que venceu na _fila/, commita, faz deploy no GitHub Pages (artefato sem
+# _fila/ e sem .github/) e só depois avisa o IndexNow. Também faz deploy a cada push na main.
+# Pré-requisito: Settings > Pages > Source = GitHub Actions (scripts/publicar.py --configurar-pages faz isso).
+name: publicar
+
+on:
+  schedule:
+    - cron: "3 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar-pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Publicar posts vencidos da fila
+        id: fila
+        run: python _fila/publicar_fila.py --lote "$RUNNER_TEMP/lote.json"
+
+      - name: Commit da publicação
+        id: commit
+        run: |
+          git config user.name "blog-publisher"
+          git config user.email "blog-publisher@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "mudou=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "publica: $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+            echo "mudou=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Montar artefato sem _fila e .github
+        if: steps.commit.outputs.mudou == 'true' || github.event_name != 'schedule'
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          rsync -a --delete --exclude ".git/" --exclude ".github/" --exclude "_fila/" --exclude "_gerado.json" ./ "$RUNNER_TEMP/site/"
+
+      - uses: actions/configure-pages@v5
+        if: steps.commit.outputs.mudou == 'true' || github.event_name != 'schedule'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.commit.outputs.mudou == 'true' || github.event_name != 'schedule'
+        with:
+          path: ${{ runner.temp }}/site
+
+      - id: deploy
+        if: steps.commit.outputs.mudou == 'true' || github.event_name != 'schedule'
+        uses: actions/deploy-pages@v4
+
+      # site de teste (modo_teste no _fila/config.json) nunca avisa buscador; o script também confere
+      - name: Avisar IndexNow
+        if: steps.commit.outputs.mudou == 'true'
+        run: |
+          if grep -q '"modo_teste": true' _fila/config.json 2>/dev/null; then
+            echo "modo_teste ligado: IndexNow pulado"
+          else
+            python _fila/publicar_fila.py --ping --lote "$RUNNER_TEMP/lote.json"
+          fi
